@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Guitar · Air Band</title>
+<link rel="stylesheet" href="/static/theme.css">
+<style>
+  .studio-grid { grid-template-columns: repeat(12, minmax(0, 1fr)); }
+  .cam { grid-column: span 7; }
+  .now { grid-column: span 5; display: flex; flex-direction: column; }
+  .ctl { grid-column: span 4; }
+  .sys { grid-column: span 12; }
+  @media (max-width: 1080px) { .cam, .now { grid-column: span 12; } .ctl { grid-column: span 6; } .ctl.judge { grid-column: span 12; } }
+  @media (max-width: 720px) { .ctl, .ctl.judge { grid-column: span 12; } }
+
+  /* 지금 연주 */
+  .now-main { flex: 1; display: flex; align-items: center; justify-content: space-between; gap: 20px; min-height: 160px; padding: 8px 4px 18px; }
+  #chord { font-size: clamp(80px, 11vw, 168px); font-weight: 800; line-height: .9; letter-spacing: -.05em; }
+  #chord.muted { color: var(--text-3); }
+  #strum {
+    flex: none; width: 96px; height: 96px; border-radius: 50%; display: grid; place-items: center;
+    font-size: 42px; font-weight: 700; color: var(--text-3); border: 2px solid var(--line-strong);
+  }
+  #strum.hit { animation: hit .35s ease-out; }
+  @keyframes hit {
+    0% { background: var(--accent); color: var(--on-accent); border-color: var(--accent); transform: scale(1.06); }
+    100% { background: transparent; color: var(--text-3); border-color: var(--line-strong); transform: scale(1); }
+  }
+  .velocity { height: 4px; border-radius: 4px; background: var(--raised); overflow: hidden; }
+  #velocity-bar { height: 100%; width: 0; background: var(--accent); transition: width .1s; }
+  #hands-state { margin-top: 14px; color: var(--text-3); }
+
+  .map-head { display: flex; justify-content: space-between; align-items: baseline; margin: 0 0 8px; padding-top: 20px; }
+  #chord-map { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; }
+  .map-item {
+    display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 11px 0;
+    border-radius: var(--radius-sm); background: var(--surface-2); border: 1px solid transparent;
+  }
+  .map-item.active { border-color: var(--accent-line); background: var(--accent-soft); }
+  .map-fingers { color: var(--text-3); font: 600 11px var(--mono); }
+  .map-chord { font-weight: 700; font-size: 16px; }
+  .map-item.active .map-chord { color: var(--accent); }
+
+  /* 연주 판정 */
+  #chord-assign { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; margin-bottom: 14px; }
+  #chord-assign label { display: flex; flex-direction: column; gap: 4px; color: var(--text-3); font: 600 11px var(--mono); text-align: center; }
+  #chord-assign select { padding: 0 22px 0 8px; background-position: right 6px center; text-align: center; }
+
+  /* 시스템 */
+  .sys-foot { display: flex; align-items: center; gap: 16px; margin-top: 12px; flex-wrap: wrap; }
+  details.log { margin-left: auto; }
+  details.log summary { cursor: pointer; color: var(--text-2); font-size: 12px; list-style: none; }
+  details.log summary::-webkit-details-marker { display: none; }
+  details.log summary::after { content: " ▾"; color: var(--text-3); }
+  details.log[open] { flex-basis: 100%; margin-left: 0; }
+  #log {
+    margin-top: 10px; max-height: 180px; overflow-y: auto; padding: 10px 12px; border-radius: var(--radius-sm);
+    background: var(--bg); font: 12px/1.7 var(--mono); color: var(--text-2);
+  }
+</style>
+</head>
+<body data-mode="studio">
+<header class="app-header">
+  <h1 class="brand"><svg class="brand-mark" viewBox="0 0 24 24" aria-hidden="true"><defs><linearGradient id="bm" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffd36e"/><stop offset=".55" stop-color="#ff5d8f"/><stop offset="1" stop-color="#8f80ff"/></linearGradient></defs><path fill="url(#bm)" d="M12 22.5C8.6 19.4 3.5 13.6 3.5 8.3 3.5 4.6 7.4 2 12 2s8.5 2.6 8.5 6.3c0 5.3-5.1 11.1-8.5 14.2z"/></svg><span>Air Band</span></h1>
+  <nav class="tabs" aria-label="모드">
+    <a class="tab" href="/" aria-current="page"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m11.5 12.5 8-8M17.5 2.5l4 4M16 4l4 4"/><path d="M10.2 11.3a3.6 3.6 0 0 0-5.3.3c-1.7 1.7-2.4 4.7-.6 6.5s4.8 1.1 6.5-.6a3.6 3.6 0 0 0 .3-5.3"/><circle cx="8.2" cy="15.8" r="1.1"/></svg><span class="t">기타</span></a>
+    <a class="tab" href="/synth"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12h2.5l2.2-6 3.6 12 3.4-9 2.3 6 1.6-3H22"/></svg><span class="t">신스</span></a>
+    <a class="tab" href="/arcade"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="6" width="20" height="12" rx="6"/><path d="M6 12h4M8 10v4"/><path d="M15 11h.01M17.5 13.5h.01" stroke-width="2.6"/></svg><span class="t">게임</span></a>
+  </nav>
+  <span id="status" data-state="connecting">연결 중</span>
+</header>
+
+<main class="page studio-grid">
+  <section class="card cam">
+    <div class="card-head">
+      <h2 class="card-title">카메라</h2>
+      <div class="toggles meta">
+        <label class="toggle"><input type="checkbox" id="video-toggle" checked>영상</label>
+        <label class="toggle"><input type="checkbox" id="sound-toggle" checked>소리</label>
+      </div>
+    </div>
+    <div class="media">
+      <img id="video" src="/stream.mjpg" alt="Jetson 카메라와 판정 오버레이">
+      <div id="video-off" class="media-off" hidden>영상 꺼짐 · 연주 멈춤</div>
+    </div>
+  </section>
+
+  <section class="card now">
+    <div class="eyebrow">Now playing</div>
+    <div class="now-main">
+      <div id="chord" class="muted">–</div>
+      <div id="strum" aria-label="스트로크">·</div>
+    </div>
+    <div class="velocity" aria-label="세기"><div id="velocity-bar"></div></div>
+    <div id="hands-state" class="hands">손 검출 대기 중</div>
+
+    <div class="map-head"><span class="eyebrow">손가락 → 코드</span><span class="kbd-hint"><kbd>0</kbd>–<kbd>5</kbd> 코드 <kbd>↓</kbd><kbd>↑</kbd> 스트로크</span></div>
+    <div id="chord-map"></div>
+  </section>
+
+  <section class="card ctl">
+    <div class="card-head"><h2 class="card-title">사운드</h2><span class="badge meta">이 브라우저</span></div>
+    <div id="tones" class="seg"></div>
+    <div class="fields">
+      <div class="field"><label for="fx-drive">드라이브</label><input type="range" id="fx-drive" min="0" max="1" step="0.01"><output id="fx-drive-v"></output></div>
+      <div class="field"><label for="fx-volume">볼륨</label><input type="range" id="fx-volume" min="0" max="1.5" step="0.01"><output id="fx-volume-v"></output></div>
+    </div>
+  </section>
+
+  <section class="card ctl">
+    <div class="card-head"><h2 class="card-title">이펙트</h2><span class="badge meta">이 브라우저</span></div>
+    <div class="fields">
+      <div class="field"><label for="fx-reverb">리버브</label><input type="range" id="fx-reverb" min="0" max="1" step="0.01"><output id="fx-reverb-v"></output></div>
+      <div class="field"><label for="fx-delay">딜레이</label><input type="range" id="fx-delay" min="0" max="1" step="0.01"><output id="fx-delay-v"></output></div>
+      <div class="field"><label for="fx-delay-time">딜레이 시간</label><input type="range" id="fx-delay-time" min="0.08" max="0.8" step="0.01"><output id="fx-delay-time-v"></output></div>
+    </div>
+  </section>
+
+  <section class="card ctl judge">
+    <div class="card-head"><h2 class="card-title">연주 판정</h2><span class="badge shared meta">Jetson · 모든 접속자</span></div>
+    <div id="chord-assign"></div>
+    <div class="fields">
+      <div class="field"><label for="cfg-line">현 높이</label><input type="range" id="cfg-line" min="0.2" max="0.9" step="0.01"><output id="cfg-line-v"></output></div>
+      <div class="field"><label for="cfg-speed">민감도</label><input type="range" id="cfg-speed" min="0.2" max="2" step="0.05" title="스트로크 최소 속도, 낮을수록 민감"><output id="cfg-speed-v"></output></div>
+      <div class="field wide"><label for="cfg-mode">스트로크</label>
+        <select id="cfg-mode">
+          <option value="both">양방향</option>
+          <option value="down">다운만</option>
+          <option value="pick">피크 쥐기 (실험)</option>
+        </select>
+      </div>
+    </div>
+  </section>
+
+  <section class="card sys">
+    <div class="card-head"><h2 class="card-title">시스템</h2></div>
+    <div class="stats">
+      <div class="stat"><div class="eyebrow">FPS</div><div class="v" id="t-fps">-</div></div>
+      <div class="stat"><div class="eyebrow">추론</div><div class="v" id="t-infer">-</div></div>
+      <div class="stat"><div class="eyebrow">엣지 지연</div><div class="v" id="t-e2e">-</div></div>
+      <div class="stat"><div class="eyebrow">왕복 RTT</div><div class="v" id="t-rtt">-</div></div>
+      <div class="stat"><div class="eyebrow">GPU 온도</div><div class="v" id="t-temp">-</div></div>
+      <div class="stat"><div class="eyebrow">접속</div><div class="v" id="t-clients">-</div></div>
+      <div class="stat"><div class="eyebrow">스트로크</div><div class="v" id="strum-count">0</div></div>
+    </div>
+    <div class="sys-foot">
+      <details class="log"><summary>이벤트 로그</summary><div id="log"></div></details>
+    </div>
+  </section>
+</main>
+
+<div id="audio-hint" hidden><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="m22 9-6 6M16 9l6 6"/></svg>화면을 클릭하면 소리가 켜집니다</div>
+
+<script src="/static/ui.js"></script>
+<script src="/static/audio/guitar.js"></script>
+<script src="/static/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,23 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# 모델 가중치 / TensorRT 엔진 (용량이 크고 기기별로 다시 빌드해야 함)
+models/*
+!models/.gitkeep
+*.engine
+*.onnx
+*.pth
+*.trt
+
+# 실험 산출물
+snapshots/
+*.log
+
+# 에디터 / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

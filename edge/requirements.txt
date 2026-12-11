@@ -1,0 +1,8 @@
+# Jetson Nano (JetPack 4.6.x, 시스템 Python 3.6) 기준.
+# TensorRT, OpenCV(GStreamer 포함), NumPy는 JetPack이 apt로 제공하므로 pip로 설치하지 않는다.
+# 아래 버전은 Python 3.6을 지원하는 마지막 계열이다. 설치 후 tools/check_env.py로 확인할 것.
+
+fastapi==0.83.0
+pydantic>=1.9,<1.10
+uvicorn==0.16.0
+websockets==9.1
