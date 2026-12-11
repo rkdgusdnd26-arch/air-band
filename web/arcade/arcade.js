@@ -440,15 +440,16 @@
     else drawGuitar(now);
   }
 
-  // 신스 모드 무대: 가로 레인(아래가 낮은 음), 노트가 오른쪽에서 왼쪽 판정선으로 흘러온다
+  // 신스 모드 무대: 가로 레인(아래가 낮은 음). 오른손으로 연주하므로 판정선은 오른쪽, 노트는 왼쪽에서 흘러온다
   function drawSynth(now) {
     const W = canvas.clientWidth, H = canvas.clientHeight;
     const top = PLAY_TOP * H, bot = PLAY_BOTTOM * H;
     const lanes = game && game.lanes ? game.lanes : lanesOf(chart);
     const n = lanes.length, laneH = (bot - top) / n;
     const laneMid = i => bot - (i + 0.5) * laneH;
-    const hitX = Math.max(90, W * 0.2);
-    const pps = (W - hitX - 16) / SYNTH_LEAD;
+    const hitX = W - Math.max(90, W * 0.2);
+    const pps = (hitX - 16) / SYNTH_LEAD;
+    const xAt = (t, vt) => hitX - (t - vt) * pps;  // 시각 t가 화면에서 놓이는 x (미래일수록 왼쪽)
     const heard = midi => midi + air.preset.transpose;
     const rootPc = M.NOTE_NAMES.indexOf(chart.key);
 
@@ -467,10 +468,10 @@
       ctx2d.fillRect(0, y0, W, laneH);
       ctx2d.fillStyle = "rgba(255, 255, 255, .06)";
       ctx2d.fillRect(0, y0, W, 1);
-      ctx2d.textAlign = "left";
+      ctx2d.textAlign = "right";
       ctx2d.font = `${isRoot || i === lane ? 700 : 500} 13px system-ui, sans-serif`;
       ctx2d.fillStyle = i === lane ? "#bff3fb" : isRoot ? "#c9c0ff" : "rgba(232, 230, 227, .6)";
-      ctx2d.fillText(M.noteName(heard(lanes[i])), 12, laneMid(i));
+      ctx2d.fillText(M.noteName(heard(lanes[i])), W - 12, laneMid(i));
     }
 
     if (game) {
@@ -478,8 +479,8 @@
       // 박/마디 세로선
       const firstBeat = Math.max(0, Math.floor(vt / game.beat));
       for (let k = firstBeat; k * game.beat < vt + SYNTH_LEAD + game.beat; k++) {
-        const x = hitX + (k * game.beat - vt) * pps;
-        if (x < hitX || x > W) continue;
+        const x = xAt(k * game.beat, vt);
+        if (x > hitX || x < 0) continue;
         const bar = (k - game.countIn) / 4;
         const isBar = Number.isInteger(bar) && bar >= 0 && bar < game.bars;
         ctx2d.fillStyle = isBar ? "rgba(255,255,255,.2)" : "rgba(255,255,255,.06)";
@@ -489,10 +490,10 @@
       // 노트 막대
       const h = Math.min(34, laneH * 0.62);
       for (const nt of game.notes) {
-        const x0 = hitX + (nt.t - vt) * pps;
-        if (x0 > W + 10) break;
-        const x1 = hitX + (nt.t + nt.dur - vt) * pps - Math.min(10, nt.dur * pps * 0.15);
-        if (x1 < -10) continue;
+        const x1 = xAt(nt.t, vt);  // 머리 (시작, 오른쪽 끝)
+        if (x1 < -10) break;
+        const x0 = xAt(nt.t + nt.dur, vt) + Math.min(10, nt.dur * pps * 0.15);  // 꼬리 (끝, 왼쪽 끝)
+        if (x0 > W + 10) continue;
         const done = nt.result === "perfect" || nt.result === "good";
         ctx2d.globalAlpha = nt.result === "miss" ? 0.25 : done ? Math.max(0, 1 - (vt - nt.t - nt.dur) * 3) : 1;
         if (ctx2d.globalAlpha <= 0) { ctx2d.globalAlpha = 1; continue; }
@@ -507,17 +508,17 @@
         if (x1 - x0 > 44) {
           ctx2d.fillStyle = "#111";
           ctx2d.font = "700 13px system-ui, sans-serif";
-          ctx2d.textAlign = "left";
-          ctx2d.fillText(M.noteName(heard(lanes[nt.lane])), Math.max(x0, hitX) + 10, laneMid(nt.lane) + 1);
+          ctx2d.textAlign = "right";
+          ctx2d.fillText(M.noteName(heard(lanes[nt.lane])), Math.min(x1, hitX) - 10, laneMid(nt.lane) + 1);
         }
         ctx2d.globalAlpha = 1;
       }
 
-      drawCountIn(vt, W / 2 + hitX / 2, H * 0.45);
+      drawCountIn(vt, hitX / 2, H * 0.45);
     } else if (calib) {
       drawCalib(now, W / 2, H * 0.42, "#ff5d8f", "핀치");
     } else {
-      drawIdleHint(W / 2 + hitX / 2, H * 0.06);
+      drawIdleHint(hitX / 2, H * 0.06);
     }
 
     // 판정선과 내 손
@@ -536,7 +537,7 @@
       ctx2d.beginPath(); ctx2d.arc(hitX, cy, 10, 0, Math.PI * 2); ctx2d.fill();
     }
 
-    drawFeedback(now, W / 2 + hitX / 2, top / 2 + 4, bot + (H - bot) / 2);
+    drawFeedback(now, hitX / 2, top / 2 + 4, bot + (H - bot) / 2);
 
     // 오른손이 카메라에서 빠지면 경고
     if (!mouse.active && hands && !hands.strum) {
@@ -544,11 +545,11 @@
       ctx2d.font = "700 15px system-ui, sans-serif";
       const tw = ctx2d.measureText(text).width + 28;
       ctx2d.fillStyle = "rgba(229, 96, 77, .92)";
-      roundRect(W - tw - 12, H - 46, tw, 32, 16);
+      roundRect(12, H - 46, tw, 32, 16);
       ctx2d.fill();
       ctx2d.fillStyle = "#fff";
       ctx2d.textAlign = "center";
-      ctx2d.fillText(text, W - 12 - tw / 2, H - 30);
+      ctx2d.fillText(text, 12 + tw / 2, H - 30);
     }
     ctx2d.textBaseline = "alphabetic";
   }
